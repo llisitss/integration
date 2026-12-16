@@ -57,11 +57,11 @@ public class ReportRoute extends RouteBuilder {
 
             // читаем данные из sqlite и формируем csv
             .process(exchange -> {
-                // берем только актуальные (не архивные) детали
+                // берем все детали (включая архивные)
                 List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                     "SELECT spare_code, spare_name, spare_description, " +
                     "spare_type, spare_status, price, quantity, updated_at " +
-                    "FROM spares_history WHERE is_archived = 0 ORDER BY spare_code"
+                    "FROM spares_history ORDER BY spare_code"
                 );
 
                 StringBuilder csv = new StringBuilder();
@@ -69,7 +69,7 @@ public class ReportRoute extends RouteBuilder {
                 for (Map<String, Object> row : rows) {
                     String updatedAtStr = row.get("updated_at") != null ?
                     row.get("updated_at").toString() : "";
-                                
+
                     csv.append(escapeCsv(row.get("spare_code"))).append(";")
                        .append(escapeCsv(row.get("spare_name"))).append(";")
                        .append(escapeCsv(row.get("spare_description"))).append(";")
@@ -84,7 +84,7 @@ public class ReportRoute extends RouteBuilder {
                 byte[] csvBytes = csv.toString().getBytes(
                     StandardCharsets.UTF_8);
                 exchange.getIn().setBody(csvBytes);
-                
+
                 log.info("CSV formed. Number of records: {}", rows.size());
             })
 
@@ -92,9 +92,9 @@ public class ReportRoute extends RouteBuilder {
             .setHeader(Exchange.HTTP_METHOD, constant("POST"))
             .setHeader(Exchange.CONTENT_TYPE, constant("text/csv; charset=UTF-8"))
             .toD(reportApiUrl)
-            .log("Report API response: ${header.CamelHttpResponseCode} - ${body}");   
+            .log("Report API response: ${header.CamelHttpResponseCode} - ${body}");
     }
-    
+
     // экранирование спецсимволов для csv -
     // если в тексте есть ';', кавычки или переносы строк, поле оборачивается в кавычки
     private String escapeCsv(Object value) {
